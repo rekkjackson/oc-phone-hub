@@ -22,6 +22,7 @@
   const daysBetween = (a, b) => Math.round((new Date(b + 'T12:00:00Z') - new Date(a + 'T12:00:00Z')) / 864e5);
   const niceDate = d => { if (!d) return ''; const t = today(); if (d === t) return 'Today'; if (d === addDays(t, 1)) return 'Tomorrow'; if (d === addDays(t, -1)) return 'Yesterday'; return new Date(d + 'T12:00:00Z').toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }); };
   const niceTime = t => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`; };
+  const fullDate = d => d ? new Date(d + 'T12:00:00Z').toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : '';
   const money = v => v == null || v === '' ? '' : '$' + Number(v).toLocaleString('en-CA', { maximumFractionDigits: 0 });
   const fmtPhone = s => { const d = HW.digits(s).replace(/^1(?=\d{10}$)/, ''); return d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : (s || ''); };
   const tel = s => { const d = HW.digits(s).replace(/^1(?=\d{10}$)/, ''); return d.length === 10 ? '+1' + d : ''; };
@@ -42,7 +43,7 @@
     return c;
   };
   const setCfg = o => ls.set('cfg', Object.assign(cfg(), o));
-  const whoAmI = () => { const c = cfg(), id = HW.status().userId; if (c.me) return c.me; if (id && id === c.lyndsie) return 'lyndsie'; if (id && id === c.estimator) return 'estimator'; return 'estimator'; };
+  const whoAmI = () => { const c = cfg(), id = HW.status().userId; if (c.me) return c.me; if (id && id === c.estimator) return 'estimator'; if (id && id === c.lyndsie) return 'lyndsie'; return 'estimator'; };
   const isEstimator = () => whoAmI() === 'estimator' || HW.status().role === 'OWNER';
   const ownerId = who => cfg()[who] || HW.status().userId;
   const typeOf = id => FLOWS.types.find(t => t.id === id);
@@ -74,14 +75,14 @@
     }).replace(/\(\s*\)/g, '').replace(/\s{2,}/g, ' ').trim();
   }
   function summary(d) {
-    const t = typeOf(d.type), out = t.outcomes.find(o => o.id === d.outcome) || {}, who = whoAmI() === 'lyndsie' ? 'Lyndsie' : 'Estimator';
+    const t = typeOf(d.type), out = t.outcomes.find(o => o.id === d.outcome) || {}, who = cfg().me ? (cfg().me === 'lyndsie' ? 'Lyndsie' : 'Estimator') : (HW.status().userName || 'Estimator');
     const lines = [`[Phone Hub] ${t.label}${out.label ? ': ' + out.label : ''}${d.urgent ? ' (URGENT)' : ''}. Logged by ${who}.`];
     t.steps.forEach(s => s.fields.forEach(f => {
       let x = d.values[f.key]; if (x == null || x === '' || x === false || (Array.isArray(x) && !x.length)) return;
       if (f.type === 'estimate') x = `#${x.number} ${x.title || ''} ${money(x.total)}`.trim();
-      else if (f.type === 'job') x = `${x.title} (${niceDate(x.startDate)})`;
+      else if (f.type === 'job') x = `${x.title || 'visit'} (${fullDate(x.startDate)})`;
       else if (f.type === 'address') x = [x.street1, x.city].filter(Boolean).join(', ');
-      else if (f.type === 'date') x = niceDate(x);
+      else if (f.type === 'date') x = fullDate(x);
       else if (f.type === 'time') x = niceTime(x);
       else if (f.type === 'phone') x = fmtPhone(x);
       else x = optLabel(x);
@@ -232,7 +233,7 @@
       case 'chip': case 'chips': input = `<div class="chips" data-chips="${f.key}" data-multi="${f.type === 'chips' ? 1 : 0}">${opts(f).map(o => { const on = f.type === 'chips' ? (v || []).includes(o) : v === o; return `<button type="button" class="chip${on ? ' on' : ''}" data-val="${esc(o)}">${esc(o)}</button>`; }).join('')}</div>`; break;
       case 'toggle': input = `<button type="button" class="toggle${v ? ' on' : ''}" data-toggle="${f.key}">${v ? 'Yes' : 'No'}</button>`; break;
       case 'date': input = `<div class="daterow"><input id="f-${f.key}" type="date" data-f="${f.key}" value="${esc(v || '')}" min="${today()}">${[['Tomorrow', 1], ['+2', 2], ['+1 wk', 7]].map(([l, n]) => `<button type="button" class="chip sm" data-setdate="${f.key}" data-n="${n}">${l}</button>`).join('')}</div>`; break;
-      case 'time': input = `<input id="f-${f.key}" type="time" data-f="${f.key}" value="${esc(v || '')}" step="900">`; break;
+      case 'time': input = `<div class="chips">${['08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00'].map(t => `<button type="button" class="chip sm${v === t ? ' on' : ''}" data-settime="${f.key}" data-t="${t}">${niceTime(t)}</button>`).join('')}</div><input id="f-${f.key}" type="time" data-f="${f.key}" value="${esc(v || '')}" step="900" style="max-width:200px;margin-top:6px">${v && (v < '07:00' || v > '19:00') ? `<div class="err sm">That's ${niceTime(v)}. Check AM/PM.</div>` : ''}`; break;
       case 'address': input = `<div class="addr"><input id="f-${f.key}" data-addr="street1" placeholder="Street" value="${esc((v && v.street1) || '')}"><input data-addr="city" placeholder="City" list="cities" value="${esc((v && v.city) || '')}"></div>`; break;
       case 'estimate': {
         const ests = ((d.hist && d.hist.estimates) || []).filter(e => e.status === 'PENDING' || e.status === 'DRAFT');
@@ -290,7 +291,7 @@
       const my = ++searchSeq; S.searching = true; $('#results').innerHTML = renderResults();
       try { const r = await HW.searchCustomers(q); if (my !== searchSeq) return; S.results = r; }
       catch (e) { S.results = []; toast(e.message, true); }
-      S.searching = false; if (my === searchSeq) { $('#results').innerHTML = renderResults(); if (!S.results.length && !S.draft.type) suggest(); }
+      S.searching = false; if (my === searchSeq) { $('#results').innerHTML = renderResults(); if (!S.results.length && !S.draft.customer && HW.digits(q).length >= 10 && !S.draft.type) { suggest(); render(); } }
     }, 350);
   }
   async function pick(id) {
@@ -309,7 +310,7 @@
       else if (h && (h.upcoming || []).some(e => e.status === 'OPEN' && e.type !== 'TODO')) s = 'scheduling';
     }
     d.suggest = s;
-    if (!d.type) { d.type = s; }
+    if (!d.type || !d.typeManual) { d.type = s; d.outcome = null; }
     // preselect the newest pending estimate on an estimate call
     if (d.type === 'estimate' && !d.values.estimate && h) { const e = (h.estimates || []).find(e => e.status === 'PENDING'); if (e) d.values.estimate = e; }
   }
@@ -328,8 +329,18 @@
     for (const k of out.requires || []) if (!d.values[k]) { const f = t.steps.flatMap(s => s.fields).find(f => f.key === k); return `${f ? f.label : k} is needed for "${out.label}".`; }
     return null;
   }
+  const TOWNS = ['Nanoose Bay', 'Parksville', 'Qualicum Beach', 'Lantzville', 'Nanaimo', 'Errington', 'Coombs', 'Fairwinds', 'Bowser', 'Qualicum Bay', 'French Creek'];
+  function tidyAddress(d) {
+    const a = d.values.address; if (!a || !a.street1) return;
+    let st = a.street1.trim().replace(/\s+/g, ' ').replace(/,\s*$/, '');
+    if (!a.city) { const t = TOWNS.find(t => st.toLowerCase().endsWith(' ' + t.toLowerCase())); if (t) { st = st.slice(0, -t.length).trim().replace(/,$/, ''); a.city = t; } }
+    st = st.replace(/^(\d)\s+(\d)\s+(\d)(?=\s)/, '$1$2$3').replace(/^(\d)\s+(\d)(?=\s)/, '$1$2');
+    a.street1 = st.replace(/\b([a-z])/g, m => m.toUpperCase());
+  }
   async function logIt() {
     const d = S.draft, err = validate(d); if (err) return toast(err, true);
+    tidyAddress(d);
+    for (const [k, v] of Object.entries(d.values)) if (/_time$/.test(k) && v && (v < '07:00' || v > '19:00') && !confirm(`The visit is set for ${niceTime(v)}. Is that right?`)) return;
     // last duplicate check for a new caller: phone or email already in Homeworks?
     if (!d.customer && !typeOf(d.type).noCustomer && HW.status().connected && navigator.onLine && plan(d).some(s => s.do === 'customer')) {
       try {
@@ -446,7 +457,7 @@
     const ds = b.dataset, d = S.draft;
     if (ds.mode) return go(ds.mode);
     if (ds.go) return go(ds.go);
-    if (ds.type) { d.type = ds.type; d.outcome = null; if (ds.type === 'estimate') suggest(); saveDraft(); return render(); }
+    if (ds.type) { d.type = ds.type; d.typeManual = true; d.outcome = null; if (ds.type === 'estimate') suggest(); saveDraft(); return render(); }
     if (ds.pick) return pick(Number(ds.pick));
     if (ds.val !== undefined) {
       const box = b.closest('[data-chips]'); const k = box.dataset.chips, multi = box.dataset.multi === '1';
@@ -455,6 +466,7 @@
       saveDraft(); $$('.chip', box).forEach(x => x.classList.toggle('on', multi ? (d.values[k] || []).includes(x.dataset.val) : d.values[k] === x.dataset.val)); return refreshPreview();
     }
     if (ds.toggle) { d.values[ds.toggle] = !d.values[ds.toggle]; saveDraft(); b.classList.toggle('on', d.values[ds.toggle]); b.textContent = d.values[ds.toggle] ? 'Yes' : 'No'; return refreshPreview(); }
+    if (ds.settime) { d.values[ds.settime] = ds.t; saveDraft(); return render(); }
     if (ds.setdate) { d.values[ds.setdate] = addDays(today(), Number(ds.n)); saveDraft(); const inp = $(`[data-f="${ds.setdate}"]`); if (inp) inp.value = d.values[ds.setdate]; return refreshPreview(); }
     if (ds.est) { d.values.estimate = (d.hist.estimates || []).find(x => x.id === Number(ds.est)); saveDraft(); return render(); }
     if (ds.job) { const j = (d.hist.events || []).find(x => x.id === Number(ds.job)); d.values.job = j && { id: j.id, title: j.title, startDate: j.startDate }; saveDraft(); return render(); }
@@ -469,7 +481,7 @@
     switch (ds.act) {
       case 'log': return logIt();
       case 'discard': if (Object.keys(d.values).length && !confirm('Discard this call?')) return; S.draft = blankDraft(); S.results = []; saveDraft(); return render();
-      case 'unmatch': d.customer = null; d.hist = null; d.type = null; d.values = {}; saveDraft(); return render();
+      case 'unmatch': d.customer = null; d.hist = null; d.type = null; d.typeManual = false; d.values = {}; saveDraft(); return render();
       case 'reload': adminData.todos = null; render(); return loadAdmin();
       case 'connect': { const r = $('[data-relay]'); if (r) HW.setRelay(r.value); try { await HW.connect(); } catch (err) { toast(err.message, true); } return; }
       case 'disconnect': HW.disconnect(); return render();
