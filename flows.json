@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "_help": "Edit this file on github.com to change call types, fields, chips and script lines. The app picks it up on next load. Field types: text, phone, email, address, textarea, chip (pick one), chips (pick many), toggle, date, time, estimate, job. Action types: customer, property, note, meeting, todo. Owners: dave, lyndsie. Due: +0 today, +1 tomorrow, +1b next business day, +2h in two hours, field:KEY|+7 (date field or fallback), before:KEY:1 (one day before a date field).",
+  "_help": "Edit this file on github.com to change call types, fields, chips and script lines. The app picks it up on next load. Field types: text, phone, email, address, textarea, chip (pick one), chips (pick many), toggle, date, time, estimate, job. Action types: customer, property, note, meeting, todo. Owners: estimator, lyndsie. Due: +0 today, +1 tomorrow, +1b next business day, +2h in two hours, field:KEY|+7 (date field or fallback), before:KEY:1 (one day before a date field).",
 
   "categories": { "callback": 114, "admin": 3086, "communication": 1778, "estimate": 94 },
 
@@ -51,12 +51,12 @@
       "outcomes": [
         { "id": "book_visit", "label": "Site visit booked", "requires": ["visit_date"], "actions": [
           { "do": "customer" }, { "do": "property" }, { "do": "note" },
-          { "do": "meeting", "title": "Site visit: {name}", "date": "visit_date", "time": "visit_time", "hours": 1, "category": "estimate", "owner": "dave" },
+          { "do": "meeting", "title": "Site visit: {name}", "date": "visit_date", "time": "visit_time", "hours": 1, "category": "estimate", "owner": "estimator" },
           { "do": "todo", "title": "Confirm site visit: {name}", "owner": "lyndsie", "due": "before:visit_date:1", "category": "communication" }
         ]},
-        { "id": "price_it", "label": "Phone quote: Dave prices it", "actions": [
+        { "id": "price_it", "label": "Phone quote: Estimator prices it", "actions": [
           { "do": "customer" }, { "do": "property" }, { "do": "note" },
-          { "do": "todo", "title": "Price it: {name} ({services})", "owner": "dave", "due": "+1b", "category": "admin" }
+          { "do": "todo", "title": "Price it: {name} ({services})", "owner": "estimator", "due": "+1b", "category": "admin" }
         ]},
         { "id": "callback", "label": "Call back later", "actions": [
           { "do": "customer" }, { "do": "property" }, { "do": "note" },
@@ -85,7 +85,7 @@
         { "id": "approved", "label": "Approved", "actions": [
           { "do": "note" },
           { "do": "todo", "title": "Collect deposit: {name} ({estimate})", "owner": "lyndsie", "due": "+0", "category": "admin" },
-          { "do": "todo", "title": "Schedule job: {name} ({estimate})", "owner": "dave", "due": "+1b", "category": "admin" }
+          { "do": "todo", "title": "Schedule job: {name} ({estimate})", "owner": "estimator", "due": "+1b", "category": "admin" }
         ]},
         { "id": "thinking", "label": "Still deciding", "actions": [
           { "do": "note" },
@@ -93,7 +93,7 @@
         ]},
         { "id": "changes", "label": "Wants changes", "actions": [
           { "do": "note" },
-          { "do": "todo", "title": "Revise estimate: {name} ({estimate})", "owner": "dave", "due": "+1b", "category": "admin" }
+          { "do": "todo", "title": "Revise estimate: {name} ({estimate})", "owner": "estimator", "due": "+1b", "category": "admin" }
         ]},
         { "id": "lost", "label": "Lost", "requires": ["lost_reason"], "actions": [ { "do": "note" } ] }
       ]
@@ -113,9 +113,9 @@
       ],
       "outcomes": [
         { "id": "handled", "label": "Handled on the call", "actions": [ { "do": "note" } ] },
-        { "id": "dave_schedule", "label": "Dave needs to schedule", "actions": [
+        { "id": "estimator_schedule", "label": "Estimator needs to schedule", "actions": [
           { "do": "note" },
-          { "do": "todo", "title": "Schedule: {name} ({preferred})", "owner": "dave", "due": "+1b", "category": "admin" }
+          { "do": "todo", "title": "Schedule: {name} ({preferred})", "owner": "estimator", "due": "+1b", "category": "admin" }
         ]},
         { "id": "deposit", "label": "Deposit follow-up", "actions": [
           { "do": "note" },
@@ -137,9 +137,9 @@
       ],
       "outcomes": [
         { "id": "handled", "label": "Handled on the call", "actions": [ { "do": "note" } ] },
-        { "id": "add_work", "label": "New work: Dave to quote", "actions": [
+        { "id": "add_work", "label": "New work: Estimator to quote", "actions": [
           { "do": "note" },
-          { "do": "todo", "title": "Quote new work: {name} ({services})", "owner": "dave", "due": "+1b", "category": "admin" }
+          { "do": "todo", "title": "Quote new work: {name} ({services})", "owner": "estimator", "due": "+1b", "category": "admin" }
         ]},
         { "id": "billing", "label": "Billing follow-up", "actions": [
           { "do": "note" },
@@ -160,18 +160,18 @@
           { "key": "job", "label": "Job", "type": "job", "script": "Which job is this about?" },
           { "key": "issue_type", "label": "Issue", "type": "chip", "options": ["Workmanship", "Plant failure", "Irrigation", "Damage", "Billing dispute", "Other"] },
           { "key": "details", "label": "What happened", "type": "textarea", "script": "I'm sorry to hear that. Can you walk me through what you're seeing?" },
-          { "key": "photos", "label": "Photos requested", "type": "toggle", "script": "Could you text us a couple of photos? We'll get Dave looking at it." },
+          { "key": "photos", "label": "Photos requested", "type": "toggle", "script": "Could you text us a couple of photos? We'll get our estimator looking at it." },
           { "key": "severity", "label": "Severity", "type": "chip", "options": ["1 Minor", "2 Needs a visit", "3 Upset / urgent"] }
         ]}
       ],
       "outcomes": [
         { "id": "site_check", "label": "Book a site check", "actions": [
           { "do": "note" },
-          { "do": "todo", "title": "Site check: {name} ({issue_type})", "owner": "dave", "due": "+2", "category": "admin" }
+          { "do": "todo", "title": "Site check: {name} ({issue_type})", "owner": "estimator", "due": "+2", "category": "admin" }
         ]},
-        { "id": "escalate", "label": "Dave calls back today", "actions": [
+        { "id": "escalate", "label": "Estimator calls back today", "actions": [
           { "do": "note" },
-          { "do": "todo", "title": "Issue, call today: {name} ({issue_type})", "owner": "dave", "due": "+2h", "category": "callback" }
+          { "do": "todo", "title": "Issue, call today: {name} ({issue_type})", "owner": "estimator", "due": "+2h", "category": "callback" }
         ]},
         { "id": "resolved", "label": "Resolved on the call", "actions": [ { "do": "note" } ] }
       ]
@@ -190,9 +190,9 @@
         ]}
       ],
       "outcomes": [
-        { "id": "dispatch", "label": "Dave calls back now", "actions": [
+        { "id": "dispatch", "label": "Estimator calls back now", "actions": [
           { "do": "customer" }, { "do": "property" }, { "do": "note" },
-          { "do": "todo", "title": "URGENT: {name} ({what})", "owner": "dave", "due": "+0h", "category": "callback" }
+          { "do": "todo", "title": "URGENT: {name} ({what})", "owner": "estimator", "due": "+0h", "category": "callback" }
         ]}
       ]
     },
@@ -213,8 +213,8 @@
         ]}
       ],
       "outcomes": [
-        { "id": "todo", "label": "Dave follow-up", "actions": [
-          { "do": "todo", "title": "{company}: {topic} {item} {price}", "owner": "dave", "due": "field:eta|+1b", "category": "admin" }
+        { "id": "todo", "label": "Estimator follow-up", "actions": [
+          { "do": "todo", "title": "{company}: {topic} {item} {price}", "owner": "estimator", "due": "field:eta|+1b", "category": "admin" }
         ]},
         { "id": "log", "label": "Just log it", "actions": [] }
       ]

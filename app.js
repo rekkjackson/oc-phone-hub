@@ -1,6 +1,6 @@
 /* OC Phone Hub: live-call capture for Outside Concepts.
    Calls: find the caller, follow the script, tap chips, Log it -> written straight into Homeworks with the right to-dos.
-   Admin: today's Homeworks to-dos and pending estimates. Settings: connection and who's who (Dave only).
+   Admin: today's Homeworks to-dos and pending estimates. Settings: connection and who's who (Estimator only).
    Nothing is stored anywhere but this device and Homeworks. */
 (function () {
   'use strict';
@@ -35,10 +35,15 @@
     results: [], searching: false,
     users: ls.get('users', []),
   };
-  const cfg = () => Object.assign({ dave: null, lyndsie: null, me: null, everyone: false }, ls.get('cfg', {}));
+  const cfg = () => {
+    const c = Object.assign({ estimator: null, lyndsie: null, me: null, everyone: false }, ls.get('cfg', {}));
+    // settings saved before the rename used 'dave'
+    if (c.dave && !c.estimator) c.estimator = c.dave; if (c.me === 'dave') c.me = 'estimator'; delete c.dave;
+    return c;
+  };
   const setCfg = o => ls.set('cfg', Object.assign(cfg(), o));
-  const whoAmI = () => { const c = cfg(), id = HW.status().userId; if (c.me) return c.me; if (id && id === c.lyndsie) return 'lyndsie'; if (id && id === c.dave) return 'dave'; return 'dave'; };
-  const isDave = () => whoAmI() === 'dave' || HW.status().role === 'OWNER';
+  const whoAmI = () => { const c = cfg(), id = HW.status().userId; if (c.me) return c.me; if (id && id === c.lyndsie) return 'lyndsie'; if (id && id === c.estimator) return 'estimator'; return 'estimator'; };
+  const isEstimator = () => whoAmI() === 'estimator' || HW.status().role === 'OWNER';
   const ownerId = who => cfg()[who] || HW.status().userId;
   const typeOf = id => FLOWS.types.find(t => t.id === id);
 
@@ -69,7 +74,7 @@
     }).replace(/\(\s*\)/g, '').replace(/\s{2,}/g, ' ').trim();
   }
   function summary(d) {
-    const t = typeOf(d.type), out = t.outcomes.find(o => o.id === d.outcome) || {}, who = whoAmI() === 'lyndsie' ? 'Lyndsie' : 'Dave';
+    const t = typeOf(d.type), out = t.outcomes.find(o => o.id === d.outcome) || {}, who = whoAmI() === 'lyndsie' ? 'Lyndsie' : 'Estimator';
     const lines = [`[Phone Hub] ${t.label}${out.label ? ': ' + out.label : ''}${d.urgent ? ' (URGENT)' : ''}. Logged by ${who}.`];
     t.steps.forEach(s => s.fields.forEach(f => {
       let x = d.values[f.key]; if (x == null || x === '' || x === false || (Array.isArray(x) && !x.length)) return;
@@ -113,7 +118,7 @@
         steps.push({ do: 'event', input: { type: 'TODO', title: '[Hub] ' + fill(a.title, d), startDate: due.date, startTime: due.time || undefined, categoryId: FLOWS.categories[a.category], userIds: [ownerId(a.owner)], description: summary(d) } });
       }
     });
-    if (d.urgent && !acts.some(a => a.do === 'todo' && a.owner === 'dave')) steps.push({ do: 'event', input: { type: 'TODO', title: '[Hub] URGENT: ' + fill('{name}', d), startDate: today(), startTime: nowTime(0), categoryId: FLOWS.categories.callback, userIds: [ownerId('dave')], description: summary(d) } });
+    if (d.urgent && !acts.some(a => a.do === 'todo' && a.owner === 'estimator')) steps.push({ do: 'event', input: { type: 'TODO', title: '[Hub] URGENT: ' + fill('{name}', d), startDate: today(), startTime: nowTime(0), categoryId: FLOWS.categories.callback, userIds: [ownerId('estimator')], description: summary(d) } });
     return steps;
   }
   function matchingProperty(d) {
@@ -173,7 +178,7 @@
   // ---------- top bar ----------
   function renderTop() {
     const st = HW.status(), ob = outbox().length;
-    $('#modes').innerHTML = [['calls', 'Calls'], ['admin', 'Admin']].concat(isDave() ? [['settings', 'Settings']] : []).map(([k, l]) => `<button class="mode${S.mode === k ? ' on' : ''}" data-mode="${k}">${l}</button>`).join('');
+    $('#modes').innerHTML = [['calls', 'Calls'], ['admin', 'Admin']].concat(isEstimator() ? [['settings', 'Settings']] : []).map(([k, l]) => `<button class="mode${S.mode === k ? ' on' : ''}" data-mode="${k}">${l}</button>`).join('');
     $('#who').innerHTML = st.connected ? `<span class="dot ok"></span>${esc(st.userName || 'Connected')}${ob ? ` <span class="pill warn">${ob} waiting</span>` : ''}` : `<button class="btn sm light" data-go="settings">Connect Homeworks</button>`;
   }
 
@@ -255,7 +260,7 @@
     }).join('');
     const outs = `<div class="step out"><div class="sh"><span class="n">✓</span>Outcome</div>
       <div class="chips big">${t.outcomes.map(o => `<button type="button" class="chip${d.outcome === o.id ? ' on' : ''}" data-outcome="${o.id}">${esc(o.label)}</button>`).join('')}</div>
-      ${t.id !== 'urgent' ? `<label class="urg"><input type="checkbox" data-urgent ${d.urgent ? 'checked' : ''}> Urgent: Dave gets a to-do right now</label>` : ''}
+      ${t.id !== 'urgent' ? `<label class="urg"><input type="checkbox" data-urgent ${d.urgent ? 'checked' : ''}> Urgent: Estimator gets a to-do right now</label>` : ''}
       <div id="preview">${renderPreview(d)}</div>
       <div class="actions"><button class="btn big" data-act="log">Log it</button><button class="btn ghost" data-act="discard">Discard</button></div></div>`;
     return `<div class="fh"><h2>${esc(t.label)}</h2><span class="mut">${d.customer ? esc(d.customer.fullName) : 'New caller'}</span></div>${steps}${outs}`;
@@ -266,7 +271,7 @@
     if (!steps.length) return '<p class="mut sm">Nothing goes to Homeworks. Saved in today\'s log only.</p>';
     return `<ul class="plan">${steps.map(s => `<li>${s.do === 'customer' ? 'Create customer <b>' + esc(d.values.name || '?') + '</b>' : s.do === 'property' ? 'Add property ' + esc(d.values.address.street1) : s.do === 'note' ? 'Save call note' : (s.input.type === 'MEETING' ? 'Book <b>' : 'To-do <b>') + esc(s.input.title.replace(/^\[Hub\] /, '')) + '</b> · ' + niceDate(s.input.startDate) + (s.input.startTime ? ' ' + niceTime(s.input.startTime) : '') + ' · ' + esc(personName(s.input.userIds[0]))}</li>`).join('')}</ul>`;
   }
-  function personName(id) { const c = cfg(); if (id && id === c.dave) return 'Dave'; if (id && id === c.lyndsie) return 'Lyndsie'; const u = S.users.find(x => x.id === id); return u ? u.firstName : 'you'; }
+  function personName(id) { const c = cfg(); if (id && id === c.estimator) return 'Estimator'; if (id && id === c.lyndsie) return 'Lyndsie'; const u = S.users.find(x => x.id === id); return u ? u.firstName : 'you'; }
   function renderLog() {
     const items = logList(); if (!items.length) return '';
     return `<section class="log"><h3>Today's log</h3>${items.map(x => `<div class="lg ${x.status}"><div><b>${esc(x.name)}</b> · ${esc(x.type || '')}${x.outcome ? ': ' + esc(x.outcome) : ''}${x.urgent ? ' <span class="pill bad">urgent</span>' : ''}<div class="mut sm">${esc(x.done.join(' · ') || '')}${x.error ? `<span class="err"> ${esc(x.error)}</span>` : ''}</div></div><div class="st">${x.status === 'done' ? '✓ In Homeworks' : x.status === 'queued' ? 'Waiting to send' : x.status === 'error' ? `<button class="btn sm" data-retry="${x.id}">Retry</button>` : 'Sending…'}</div></div>`).join('')}</section>`;
@@ -373,7 +378,7 @@
     $('#main').innerHTML = tabs + (body || '<div class="empty"><h2>All clear</h2><p class="mut">No open to-dos in the next 7 days.</p></div>');
   }
   function renderEstimates() {
-    const t = today(), touch = age => age >= 21 ? 'Dave: keep or close' : age >= 14 ? 'Day 14: final call + text' : age >= 7 ? 'Day 7: call' : age >= 2 ? 'Day 2: text' : 'Sent';
+    const t = today(), touch = age => age >= 21 ? 'Estimator: keep or close' : age >= 14 ? 'Day 14: final call + text' : age >= 7 ? 'Day 7: call' : age >= 2 ? 'Day 2: text' : 'Sent';
     const rows = (adminData.ests || []).map(e => Object.assign({ age: daysBetween(e.date, t) }, e)).sort((a, b) => b.age - a.age);
     if (!rows.length) return '<div class="empty"><h2>No pending estimates</h2></div>';
     return `<p class="mut sm">Pending estimates in Homeworks by age. The automatic follow-up track (Module 3) arrives with the worker; until then work this list.</p>` + rows.map(e => {
@@ -404,10 +409,10 @@
         <div class="actions">${st.connected ? '<button class="btn ghost" data-act="disconnect">Disconnect</button>' : ''}<button class="btn" data-act="connect">${st.connected ? 'Reconnect' : 'Connect Homeworks'}</button></div></div>
       <div class="card"><h2>Who's who</h2>
         <p class="mut sm">To-dos are assigned to these Homeworks users. Lyndsie needs her own Homeworks user so her to-dos and notes are hers.</p>
-        <label class="lab">Dave</label>${sel('dave')}
+        <label class="lab">Estimator</label>${sel('estimator')}
         <label class="lab">Lyndsie</label>${sel('lyndsie')}
         <label class="lab">This device is used by</label>
-        <div class="chips">${[['dave', 'Dave'], ['lyndsie', 'Lyndsie']].map(([k, l]) => `<button type="button" class="chip${whoAmI() === k ? ' on' : ''}" data-me="${k}">${l}</button>`).join('')}</div>
+        <div class="chips">${[['estimator', 'Estimator'], ['lyndsie', 'Lyndsie']].map(([k, l]) => `<button type="button" class="chip${whoAmI() === k ? ' on' : ''}" data-me="${k}">${l}</button>`).join('')}</div>
         <p class="mut sm">Opens in ${whoAmI() === 'lyndsie' ? 'Admin' : 'Calls'} mode for this person.</p>
         <button class="btn ghost sm" data-act="users">Reload users</button></div>
       <div class="card"><h2>Call scripts and flows</h2>
@@ -428,7 +433,7 @@
     else renderCalls();
   }
   function go(mode) {
-    if (mode === 'settings' && !isDave() && HW.status().connected) mode = 'admin';
+    if (mode === 'settings' && !isEstimator() && HW.status().connected) mode = 'admin';
     S.mode = mode; ls.set('mode', mode);
     if (mode === 'admin') { adminData.todos = null; loadAdmin(); }
     if (mode === 'settings' && HW.status().connected && !S.users.length) loadUsers().then(render);
