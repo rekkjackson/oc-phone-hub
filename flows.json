@@ -1,0 +1,236 @@
+{
+  "version": 1,
+  "_help": "Edit this file on github.com to change call types, fields, chips and script lines. The app picks it up on next load. Field types: text, phone, email, address, textarea, chip (pick one), chips (pick many), toggle, date, time, estimate, job. Action types: customer, property, note, meeting, todo. Owners: dave, lyndsie. Due: +0 today, +1 tomorrow, +1b next business day, +2h in two hours, field:KEY|+7 (date field or fallback), before:KEY:1 (one day before a date field).",
+
+  "categories": { "callback": 114, "admin": 3086, "communication": 1778, "estimate": 94 },
+
+  "sources": [
+    { "label": "Google", "id": 11495 },
+    { "label": "Referral", "id": 501 },
+    { "label": "Neighbour", "id": 519 },
+    { "label": "Website", "id": 1359 },
+    { "label": "Nanoose Newsletter", "id": 550 },
+    { "label": "Bark.com", "id": 996 },
+    { "label": "Repeat client", "id": null },
+    { "label": "Other", "id": null }
+  ],
+
+  "services": [
+    "Lawn care", "Garden & property care", "Seasonal cleanup", "Shrub & hedge trimming", "Tree pruning",
+    "Lawn renovation / new lawn", "Garden beds & planting", "Mulch, soil & rock", "Irrigation", "Drainage",
+    "Gravel", "Patio", "Walkway", "Retaining wall", "Edging", "Pressure washing", "Design / consultation", "Other"
+  ],
+
+  "types": [
+    {
+      "id": "new_lead", "label": "New lead", "short": "Lead", "group": "Inbound",
+      "desc": "First-time caller wants work done",
+      "steps": [
+        { "title": "Who's calling", "fields": [
+          { "key": "name", "label": "Full name", "type": "text", "required": true, "script": "Can I get your full name?" },
+          { "key": "phone", "label": "Phone", "type": "phone", "script": "Is this the best number to reach you?" },
+          { "key": "email", "label": "Email", "type": "email", "script": "And an email so we can send the estimate?" },
+          { "key": "address", "label": "Property address", "type": "address", "script": "What's the address of the property?" },
+          { "key": "source", "label": "How they found us", "type": "chip", "options": "@sources", "script": "How did you hear about us?" }
+        ]},
+        { "title": "What they want", "fields": [
+          { "key": "services", "label": "Services", "type": "chips", "options": "@services", "script": "What are you looking to have done?" },
+          { "key": "scope", "label": "Scope", "type": "textarea", "script": "Tell me a bit about the area: front or back, rough size, what's there now." },
+          { "key": "photos", "label": "Photos requested", "type": "toggle", "script": "If you can text a few photos to this number, it helps us come prepared." }
+        ]},
+        { "title": "Qualify and book", "fields": [
+          { "key": "timeline", "label": "Timeline", "type": "chip", "options": ["ASAP", "Within 2 weeks", "1 month", "2–3 months", "Next season", "No rush"], "script": "When are you hoping to have this done?" },
+          { "key": "budget", "label": "Budget", "type": "chip", "options": ["Under $1k", "$1–5k", "$5–15k", "$15k+", "Not sure"], "script": "Do you have a rough budget in mind? It helps us suggest the right level." },
+          { "key": "property_type", "label": "Property", "type": "chip", "options": ["Own home", "Rental", "Strata", "Commercial"] },
+          { "key": "visit_date", "label": "Site visit date", "type": "date", "script": "We'd come out and take a look. What day works for you?" },
+          { "key": "visit_time", "label": "Site visit time", "type": "time" },
+          { "key": "callback_date", "label": "Call back on", "type": "date" },
+          { "key": "notes", "label": "Internal notes", "type": "textarea" }
+        ]}
+      ],
+      "outcomes": [
+        { "id": "book_visit", "label": "Site visit booked", "requires": ["visit_date"], "actions": [
+          { "do": "customer" }, { "do": "property" }, { "do": "note" },
+          { "do": "meeting", "title": "Site visit: {name}", "date": "visit_date", "time": "visit_time", "hours": 1, "category": "estimate", "owner": "dave" },
+          { "do": "todo", "title": "Confirm site visit: {name}", "owner": "lyndsie", "due": "before:visit_date:1", "category": "communication" }
+        ]},
+        { "id": "price_it", "label": "Phone quote: Dave prices it", "actions": [
+          { "do": "customer" }, { "do": "property" }, { "do": "note" },
+          { "do": "todo", "title": "Price it: {name} ({services})", "owner": "dave", "due": "+1b", "category": "admin" }
+        ]},
+        { "id": "callback", "label": "Call back later", "actions": [
+          { "do": "customer" }, { "do": "property" }, { "do": "note" },
+          { "do": "todo", "title": "Call back: {name}", "owner": "lyndsie", "due": "field:callback_date|+1", "category": "callback" }
+        ]},
+        { "id": "not_fit", "label": "Not a fit / info only", "actions": [ { "do": "note", "onlyExisting": true } ] }
+      ]
+    },
+
+    {
+      "id": "estimate", "label": "Estimate follow-up", "short": "Estimate", "group": "Sales",
+      "desc": "They have a quote. Close it",
+      "steps": [
+        { "title": "Which estimate", "fields": [
+          { "key": "estimate", "label": "Estimate", "type": "estimate", "required": true, "script": "I'm calling about the estimate we sent. Did you get a chance to look it over?" }
+        ]},
+        { "title": "Where they're at", "fields": [
+          { "key": "questions", "label": "Questions on scope", "type": "textarea", "script": "Any questions on what's included?" },
+          { "key": "objections", "label": "Holding them back", "type": "chips", "options": ["Price", "Timing", "Scope", "Comparing quotes", "Needs partner's OK", "Nothing"], "script": "Price comes up: offer the lower tier. We don't discount." },
+          { "key": "decision_date", "label": "Decision by", "type": "date", "script": "When do you think you'll decide?" },
+          { "key": "lost_reason", "label": "Lost reason", "type": "chip", "options": ["Price", "Went with another company", "Timing", "Doing it themselves", "No response", "Other"] },
+          { "key": "notes", "label": "Notes", "type": "textarea" }
+        ]}
+      ],
+      "outcomes": [
+        { "id": "approved", "label": "Approved", "actions": [
+          { "do": "note" },
+          { "do": "todo", "title": "Collect deposit: {name} ({estimate})", "owner": "lyndsie", "due": "+0", "category": "admin" },
+          { "do": "todo", "title": "Schedule job: {name} ({estimate})", "owner": "dave", "due": "+1b", "category": "admin" }
+        ]},
+        { "id": "thinking", "label": "Still deciding", "actions": [
+          { "do": "note" },
+          { "do": "todo", "title": "Estimate follow-up: {name} ({estimate})", "owner": "lyndsie", "due": "field:decision_date|+7", "category": "communication" }
+        ]},
+        { "id": "changes", "label": "Wants changes", "actions": [
+          { "do": "note" },
+          { "do": "todo", "title": "Revise estimate: {name} ({estimate})", "owner": "dave", "due": "+1b", "category": "admin" }
+        ]},
+        { "id": "lost", "label": "Lost", "requires": ["lost_reason"], "actions": [ { "do": "note" } ] }
+      ]
+    },
+
+    {
+      "id": "scheduling", "label": "Scheduling", "short": "Schedule", "group": "Jobs",
+      "desc": "Book, confirm, reschedule, deposit",
+      "steps": [
+        { "title": "The job", "fields": [
+          { "key": "job", "label": "Job / visit", "type": "job", "script": "Which job is this about?" },
+          { "key": "request", "label": "Request", "type": "chip", "options": ["Book a date", "Reschedule", "Confirm", "Access / gate info", "Deposit"] },
+          { "key": "preferred", "label": "Preferred days / times", "type": "text", "script": "What days work best for you?" },
+          { "key": "access", "label": "Access notes", "type": "textarea", "script": "Anything we need to know: gate code, dogs, parking?" },
+          { "key": "deposit", "label": "Deposit", "type": "chip", "options": ["Paid", "Paying today", "Needs invoice", "N/A"] }
+        ]}
+      ],
+      "outcomes": [
+        { "id": "handled", "label": "Handled on the call", "actions": [ { "do": "note" } ] },
+        { "id": "dave_schedule", "label": "Dave needs to schedule", "actions": [
+          { "do": "note" },
+          { "do": "todo", "title": "Schedule: {name} ({preferred})", "owner": "dave", "due": "+1b", "category": "admin" }
+        ]},
+        { "id": "deposit", "label": "Deposit follow-up", "actions": [
+          { "do": "note" },
+          { "do": "todo", "title": "Deposit: {name}", "owner": "lyndsie", "due": "+0", "category": "admin" }
+        ]}
+      ]
+    },
+
+    {
+      "id": "existing", "label": "Existing client", "short": "Client", "group": "Clients",
+      "desc": "Question, billing, add work",
+      "steps": [
+        { "title": "What's up", "fields": [
+          { "key": "reason", "label": "Reason", "type": "chip", "options": ["Question", "Billing", "Add work", "Maintenance change", "Other"] },
+          { "key": "services", "label": "Services (if adding work)", "type": "chips", "options": "@services" },
+          { "key": "details", "label": "Details", "type": "textarea", "script": "What can I help you with today?" },
+          { "key": "callback_date", "label": "Call back on", "type": "date" }
+        ]}
+      ],
+      "outcomes": [
+        { "id": "handled", "label": "Handled on the call", "actions": [ { "do": "note" } ] },
+        { "id": "add_work", "label": "New work: Dave to quote", "actions": [
+          { "do": "note" },
+          { "do": "todo", "title": "Quote new work: {name} ({services})", "owner": "dave", "due": "+1b", "category": "admin" }
+        ]},
+        { "id": "billing", "label": "Billing follow-up", "actions": [
+          { "do": "note" },
+          { "do": "todo", "title": "Billing: {name}", "owner": "lyndsie", "due": "+0", "category": "admin" }
+        ]},
+        { "id": "callback", "label": "Call back later", "actions": [
+          { "do": "note" },
+          { "do": "todo", "title": "Call back: {name}", "owner": "lyndsie", "due": "field:callback_date|+1", "category": "callback" }
+        ]}
+      ]
+    },
+
+    {
+      "id": "issue", "label": "Issue / warranty", "short": "Issue", "group": "Clients",
+      "desc": "Complaint, warranty, problem",
+      "steps": [
+        { "title": "The problem", "fields": [
+          { "key": "job", "label": "Job", "type": "job", "script": "Which job is this about?" },
+          { "key": "issue_type", "label": "Issue", "type": "chip", "options": ["Workmanship", "Plant failure", "Irrigation", "Damage", "Billing dispute", "Other"] },
+          { "key": "details", "label": "What happened", "type": "textarea", "script": "I'm sorry to hear that. Can you walk me through what you're seeing?" },
+          { "key": "photos", "label": "Photos requested", "type": "toggle", "script": "Could you text us a couple of photos? We'll get Dave looking at it." },
+          { "key": "severity", "label": "Severity", "type": "chip", "options": ["1 Minor", "2 Needs a visit", "3 Upset / urgent"] }
+        ]}
+      ],
+      "outcomes": [
+        { "id": "site_check", "label": "Book a site check", "actions": [
+          { "do": "note" },
+          { "do": "todo", "title": "Site check: {name} ({issue_type})", "owner": "dave", "due": "+2", "category": "admin" }
+        ]},
+        { "id": "escalate", "label": "Dave calls back today", "actions": [
+          { "do": "note" },
+          { "do": "todo", "title": "Issue, call today: {name} ({issue_type})", "owner": "dave", "due": "+2h", "category": "callback" }
+        ]},
+        { "id": "resolved", "label": "Resolved on the call", "actions": [ { "do": "note" } ] }
+      ]
+    },
+
+    {
+      "id": "urgent", "label": "Urgent", "short": "Urgent", "group": "Jobs",
+      "desc": "Flooding, damage, safety",
+      "steps": [
+        { "title": "Get the facts fast", "fields": [
+          { "key": "name", "label": "Name", "type": "text", "required": true },
+          { "key": "phone", "label": "Phone", "type": "phone" },
+          { "key": "address", "label": "Address", "type": "address", "script": "What's the address?" },
+          { "key": "what", "label": "What's wrong", "type": "textarea", "required": true, "script": "What's happening right now?" },
+          { "key": "safety", "label": "Safety risk", "type": "toggle", "script": "Is anyone at risk? If so, call 911 first." }
+        ]}
+      ],
+      "outcomes": [
+        { "id": "dispatch", "label": "Dave calls back now", "actions": [
+          { "do": "customer" }, { "do": "property" }, { "do": "note" },
+          { "do": "todo", "title": "URGENT: {name} ({what})", "owner": "dave", "due": "+0h", "category": "callback" }
+        ]}
+      ]
+    },
+
+    {
+      "id": "vendor", "label": "Vendor / sub", "short": "Vendor", "group": "Ops",
+      "desc": "Supplier, subcontractor, price check",
+      "noCustomer": true,
+      "steps": [
+        { "title": "Details", "fields": [
+          { "key": "company", "label": "Company", "type": "text", "required": true },
+          { "key": "contact", "label": "Contact / phone", "type": "text" },
+          { "key": "topic", "label": "Topic", "type": "chip", "options": ["Order", "Delivery ETA", "Price check", "Sub coordination", "Invoice", "Other"] },
+          { "key": "item", "label": "Item / job", "type": "text" },
+          { "key": "price", "label": "Price quoted", "type": "text" },
+          { "key": "eta", "label": "ETA / follow-up date", "type": "date" },
+          { "key": "notes", "label": "Notes", "type": "textarea" }
+        ]}
+      ],
+      "outcomes": [
+        { "id": "todo", "label": "Dave follow-up", "actions": [
+          { "do": "todo", "title": "{company}: {topic} {item} {price}", "owner": "dave", "due": "field:eta|+1b", "category": "admin" }
+        ]},
+        { "id": "log", "label": "Just log it", "actions": [] }
+      ]
+    },
+
+    {
+      "id": "other", "label": "Spam / other", "short": "Other", "group": "Ops",
+      "desc": "Wrong number, sales call",
+      "noCustomer": true,
+      "steps": [
+        { "title": "What was it", "fields": [
+          { "key": "reason", "label": "Reason", "type": "chip", "options": ["Spam", "Wrong number", "Sales call", "Other"] },
+          { "key": "notes", "label": "Notes", "type": "textarea" }
+        ]}
+      ],
+      "outcomes": [ { "id": "close", "label": "Close", "actions": [] } ]
+    }
+  ]
+}

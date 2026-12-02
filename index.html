@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OC Phone Hub</title>
+<meta name="theme-color" content="#143a12">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header id="top">
+  <div class="brand"><img src="icons/logo-white.png" alt="" onerror="this.remove()"><span>Phone Hub</span></div>
+  <nav id="modes"></nav>
+  <div id="who"></div>
+</header>
+<main id="main"><p class="mut">Loading…</p></main>
+<datalist id="cities"><option>Nanoose Bay</option><option>Parksville</option><option>Qualicum Beach</option><option>Lantzville</option><option>Nanaimo</option><option>Errington</option><option>Coombs</option><option>Fairwinds</option></datalist>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="hw.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
