@@ -46,7 +46,7 @@
   async function handleCallback() {
     const u = new URL(location.href), code = u.searchParams.get('code'), state = u.searchParams.get('state'), err = u.searchParams.get('error');
     if (!code && !err) return null;
-    const clean = () => history.replaceState(null, '', REDIR() + location.hash);
+    const clean = () => window.history.replaceState(null, '', REDIR() + location.hash);
     const s = st();
     if (err) { clean(); return { ok: false, message: 'Homeworks sign-in was cancelled: ' + (u.searchParams.get('error_description') || err) }; }
     if (!s.state || state !== s.state) { clean(); return { ok: false, message: 'Sign-in did not match this device. Tap Connect again.' }; }
@@ -104,7 +104,7 @@
     if (!OR.length) return [];
     return (await gql(`query S($w: CustomerFilter) { customers(take: 10, where: $w) { ${CF} } }`, { w: { isDeleted: false, OR } })).customers || [];
   }
-  async function history(id, from, today) {
+  async function custHistory(id, from, today) {
     // upcoming and recent jobs come from two root lists (a relation asked twice with different filters returns empty)
     const EV = 'id title type status startDate startTime';
     const d = await gql(`query H($id: SafeInt!, $from: Date!, $today: Date!) {
@@ -140,5 +140,5 @@
   async function reschedule(id, startDate) { return (await gql('mutation R($id: SafeInt!, $d: LocalDate!) { scheduleEvent(eventId: $id, startDate: $d) { id startDate } }', { id, d: startDate })).scheduleEvent; }
 
   root.HW = { connect, handleCallback, loadMe, status, disconnect, gql, setRelay, RELAY, HWError,
-    searchCustomers, history, users, todos, pendingEstimates, createCustomer, createProperty, callNote, createEvent, closeEvent, reschedule, digits };
+    searchCustomers, history: custHistory, users, todos, pendingEstimates, createCustomer, createProperty, callNote, createEvent, closeEvent, reschedule, digits };
 })(window);
