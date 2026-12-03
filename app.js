@@ -47,6 +47,21 @@
   const isEstimator = () => whoAmI() === 'estimator' || HW.status().role === 'OWNER';
   const ownerId = who => cfg()[who] || HW.status().userId;
   const typeOf = id => FLOWS.types.find(t => t.id === id);
+  // Call-type colour + icon so each card reads at a glance. flows.json can override with "color" and "icon" on a type.
+  const IC = {
+    lead: '<path d="M15 19v-1.5A3.5 3.5 0 0 0 11.5 14h-5A3.5 3.5 0 0 0 3 17.5V19"/><circle cx="9" cy="7.5" r="3.5"/><path d="M19 8v6M16 11h6"/>',
+    estimate: '<path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5"/><path d="M12 10.5v7M14 12h-2.75a1.25 1.25 0 0 0 0 2.5h1.5a1.25 1.25 0 0 1 0 2.5H10"/>',
+    calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="1.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="m9 15 2 2 4-4"/>',
+    home: '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/>',
+    wrench: '<path d="M14.5 6.5a4 4 0 0 0-5.3 5.3L3.8 17.2a1.6 1.6 0 0 0 2.3 2.3l5.4-5.4a4 4 0 0 0 5.3-5.3l-2.6 2.6-2.3-.6-.6-2.3z"/>',
+    urgent: '<path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4.5"/><circle cx="12" cy="17.2" r=".6" fill="currentColor"/>',
+    truck: '<path d="M2.5 6.5h11v10h-11z"/><path d="M13.5 10h4l3 3.5v3h-7"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
+    block: '<circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/>',
+    phone: '<path d="M20.5 16.4v2.6a1.7 1.7 0 0 1-1.9 1.7 17 17 0 0 1-7.4-2.6 16.7 16.7 0 0 1-5.1-5.1A17 17 0 0 1 3.3 5.4 1.7 1.7 0 0 1 5 3.5h2.6a1.7 1.7 0 0 1 1.7 1.5c.1.8.3 1.6.6 2.4a1.7 1.7 0 0 1-.4 1.8L8.4 10.3a13.6 13.6 0 0 0 5.1 5.1l1.1-1.1a1.7 1.7 0 0 1 1.8-.4c.8.3 1.6.5 2.4.6a1.7 1.7 0 0 1 1.5 1.7z"/>'
+  };
+  const LOOK = { new_lead: ['#2e8b2a', 'lead'], estimate: ['#1f6fb2', 'estimate'], scheduling: ['#6a4bb5', 'calendar'], existing: ['#0f8379', 'home'],
+    issue: ['#c26a00', 'wrench'], urgent: ['#c0281c', 'urgent'], vendor: ['#7a5a32', 'truck'], other: ['#6b7280', 'block'] };
+  const look = t => { const l = (t && LOOK[t.id]) || ['#4b5a4e', 'phone']; return { c: (t && t.color) || l[0], svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[(t && t.icon) || l[1]] || IC.phone}</svg>` }; };
 
   const blankDraft = (type) => ({ id: 'c' + Date.now().toString(36), type: type || null, customer: null, hist: null, values: {}, outcome: null, urgent: false, started: Date.now() });
   const saveDraft = () => ls.set('draft', S.draft);
@@ -195,7 +210,7 @@
   function renderCalls() {
     const d = S.draft, t = d.type && typeOf(d.type);
     const groups = FLOWS.types;
-    const quick = `<div class="quick">${groups.map(x => `<button class="qt${d.type === x.id ? ' on' : ''}${x.id === 'urgent' ? ' urgent' : ''}" data-type="${x.id}"><b>${esc(x.label)}</b><span>${esc(x.desc)}</span></button>`).join('')}</div>`;
+    const quick = `<div class="quick">${groups.map((x, i) => { const L = look(x); return `<button class="qt${d.type === x.id ? ' on' : ''}${d.suggest === x.id && d.type !== x.id ? ' sug' : ''}${x.id === 'urgent' ? ' urgent' : ''}" data-type="${x.id}" style="--tc:${L.c}" title="Alt+${i + 1}"><span class="qi">${L.svg}</span><span class="qx"><b>${esc(x.label)}</b><span>${esc(x.desc)}</span></span>${d.suggest === x.id && d.type !== x.id ? '<em class="qs">Suggested</em>' : ''}</button>`; }).join('')}</div>`;
     const left = `<section class="pane caller">
       <div class="searchrow">
         <input id="q" type="search" inputmode="search" autocomplete="off" placeholder="Caller's number or name" value="${esc(d.query || '')}">
@@ -204,7 +219,7 @@
       <div id="results">${renderResults()}</div>
       ${d.customer ? renderHistory(d) : (d.query && !S.searching ? `<p class="mut sm">No match picked: logging as a new caller.</p>` : '')}
     </section>`;
-    const right = `<section class="pane flow">${t ? renderFlow(d, t) : `<div class="empty"><h2>Pick the call type</h2><p class="mut">Type the number first and the app suggests one.</p>${d.suggest ? `<button class="btn" data-type="${d.suggest}">Suggested: ${esc(typeOf(d.suggest).label)}</button>` : ''}</div>`}</section>`;
+    const right = `<section class="pane flow"${t ? ` style="--tc:${look(t).c}"` : ''}>${t ? renderFlow(d, t) : `<div class="empty"><h2>Pick the call type</h2><p class="mut">Type the number first and the app suggests one.</p>${d.suggest ? `<button class="btn" data-type="${d.suggest}">Suggested: ${esc(typeOf(d.suggest).label)}</button>` : ''}</div>`}</section>`;
     $('#main').innerHTML = quick + `<div class="split">${left}${right}</div>` + renderLog();
   }
   function renderResults() {
@@ -272,7 +287,8 @@
       ${t.id !== 'urgent' ? `<label class="urg"><input type="checkbox" data-urgent ${d.urgent ? 'checked' : ''}> Urgent: Estimator gets a to-do right now</label>` : ''}
       <div id="preview">${renderPreview(d)}</div>
       <div class="actions"><button class="btn big" data-act="log">Log it</button><button class="btn ghost" data-act="discard">Discard</button></div></div>`;
-    return `<div class="fh"><h2>${esc(t.label)}</h2><span class="mut">${d.customer ? esc(d.customer.fullName) : 'New caller'}</span></div>${steps}${outs}`;
+    const L = look(t);
+    return `<div class="fh band" style="--tc:${L.c}"><span class="qi">${L.svg}</span><h2>${esc(t.label)}</h2><span class="who2">${d.customer ? esc(d.customer.fullName) : 'New caller'}</span></div>${steps}${outs}`;
   }
   function renderPreview(d) {
     if (!d.outcome) return '<p class="mut sm">Pick an outcome to see what goes into Homeworks.</p>';
@@ -283,7 +299,7 @@
   function personName(id) { const c = cfg(); if (id && id === c.estimator) return 'Estimator'; if (id && id === c.lyndsie) return 'Lyndsie'; const u = S.users.find(x => x.id === id); return u ? u.firstName : 'you'; }
   function renderLog() {
     const items = logList(); if (!items.length) return '';
-    return `<section class="log"><h3>Today's log</h3>${items.map(x => `<div class="lg ${x.status}"><div><b>${esc(x.name)}</b> · ${esc(x.type || '')}${x.outcome ? ': ' + esc(x.outcome) : ''}${x.urgent ? ' <span class="pill bad">urgent</span>' : ''}<div class="mut sm">${esc(x.done.join(' · ') || '')}${x.error ? `<span class="err"> ${esc(x.error)}</span>` : ''}</div></div><div class="st">${x.status === 'done' ? '✓ In Homeworks' : x.status === 'queued' ? 'Waiting to send' : x.status === 'error' ? `<button class="btn sm" data-retry="${x.id}">Retry</button>` : 'Sending…'}</div></div>`).join('')}</section>`;
+    return `<section class="log"><h3>Today's log</h3>${items.map(x => { const L = look(FLOWS.types.find(t => t.label === x.type)); return `<div class="lg ${x.status}" style="--tc:${L.c}"><div><span class="lgi">${L.svg}</span><b>${esc(x.name)}</b> · ${esc(x.type || '')}${x.outcome ? ': ' + esc(x.outcome) : ''}${x.urgent ? ' <span class="pill bad">urgent</span>' : ''}<div class="mut sm">${esc(x.done.join(' · ') || '')}${x.error ? `<span class="err"> ${esc(x.error)}</span>` : ''}</div></div><div class="st">${x.status === 'done' ? '✓ In Homeworks' : x.status === 'queued' ? 'Waiting to send' : x.status === 'error' ? `<button class="btn sm" data-retry="${x.id}">Retry</button>` : 'Sending…'}</div></div>`; }).join('')}</section>`;
   }
 
   // ---------- search ----------
@@ -517,6 +533,7 @@
   document.addEventListener('keydown', e => {
     if (S.mode !== 'calls') return;
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); logIt(); }
+    if (e.altKey && /^[1-9]$/.test(e.key)) { const t = FLOWS.types[+e.key - 1]; if (t) { e.preventDefault(); const d = S.draft; d.type = t.id; d.typeManual = true; d.outcome = null; if (t.id === 'estimate') suggest(); saveDraft(); render(); } }
     if (e.key === 'Escape' && !Object.keys(S.draft.values).length) { S.draft = blankDraft(); saveDraft(); render(); $('#q').focus(); }
   });
   function refreshPreview() { const p = $('#preview'); if (p) p.innerHTML = renderPreview(S.draft); }
