@@ -137,6 +137,9 @@
       const s = item.steps[i]; let r;
       if (s.do === 'customer') {
         const v = d.values, src = (FLOWS.sources.find(x => x.label === v.source) || {}).id;
+        // the first try may have reached Homeworks before the connection dropped: reuse that customer
+        const look = HW.digits(v.phone).length >= 7 ? v.phone : v.email;
+        if (look) { const hit = (await HW.searchCustomers(look)).find(c => String(c.fullName || '').trim().toLowerCase() === String(v.name || '').trim().toLowerCase()); if (hit) { ctx.customerId = hit.id; done.push({ do: 'customer', id: hit.id, label: 'Customer found: ' + hit.fullName }); item.done = done; saveOut(item); continue; } }
         const phone = HW.digits(v.phone).length >= 10 ? fmtPhone(v.phone) : undefined;
         r = await HW.createCustomer({ fullName: v.name, email: v.email || undefined, cell: phone, phone, address: v.address && v.address.street1 ? { street1: v.address.street1, city: v.address.city || undefined, state: 'BC', country: 'CA' } : undefined, sourceId: src || undefined });
         ctx.customerId = r.id; done.push({ do: 'customer', id: r.id, label: 'Customer created: ' + r.fullName });
@@ -159,7 +162,12 @@
   }
   function saveOut(item) { const ob = outbox(); const i = ob.findIndex(x => x.id === item.id); if (i >= 0) { ob[i] = item; setOutbox(ob); } }
 
+  const SENDING = new Set();
   async function sendItem(item) {
+    if (SENDING.has(item.id)) return item; SENDING.add(item.id);
+    try { return await sendItemNow(item); } finally { SENDING.delete(item.id); }
+  }
+  async function sendItemNow(item) {
     item.status = 'sending'; item.error = null; saveOut(item); pushLog(logEntry(item));
     try { await runCapture(item); item.status = 'done'; setOutbox(outbox().filter(x => x.id !== item.id)); }
     catch (e) { item.status = e.code === 'offline' || e.code === 'blocked' ? 'queued' : 'error'; item.error = e.message; saveOut(item); }
@@ -172,7 +180,7 @@
   }
   async function flush() {
     if (!navigator.onLine || !HW.status().connected) return;
-    for (const item of outbox()) if (item.status !== 'sending') await sendItem(item);
+    for (const item of outbox()) await sendItem(item);
     if (S.mode === 'calls' && !S.draft.type) render();
   }
 
@@ -390,11 +398,13 @@
   }
   function renderEstimates() {
     const t = today(), touch = age => age >= 21 ? 'Estimator: keep or close' : age >= 14 ? 'Day 14: final call + text' : age >= 7 ? 'Day 7: call' : age >= 2 ? 'Day 2: text' : 'Sent';
-    const rows = (adminData.ests || []).map(e => Object.assign({ age: daysBetween(e.date, t) }, e)).sort((a, b) => b.age - a.age);
+    const lastOf = e => ((e.customer && e.customer.callNotes) || []).map(n => String(n.createdAt || '').slice(0, 10)).filter(d => d >= e.date).sort().pop() || null;
+    const due = (age, last, sent) => { const step = age >= 21 ? 21 : age >= 14 ? 14 : age >= 7 ? 7 : age >= 2 ? 2 : 0; return step && (!last || daysBetween(sent, last) < step); };
+    const rows = (adminData.ests || []).map(e => { const age = daysBetween(e.date, t), last = lastOf(e); return Object.assign({ age, last, due: due(age, last, e.date) }, e); }).sort((a, b) => (b.due - a.due) || (b.age - a.age));
     if (!rows.length) return '<div class="empty"><h2>No pending estimates</h2></div>';
-    return `<p class="mut sm">Pending estimates in Homeworks by age. The automatic follow-up track (Module 3) arrives with the worker; until then work this list.</p>` + rows.map(e => {
+    return `<p class="mut sm">Sent estimates waiting on a decision. <b>Due</b> ones are past their next touch (day 2 text, day 7 call, day 14 final call, day 21 decision) with no call logged since. Log the follow-up call and it drops off.</p>` + rows.map(e => {
       const ph = e.customer && (e.customer.cell || e.customer.phone);
-      return `<div class="todo${e.age >= 7 ? ' late' : ''}"><div class="tt"><b>${esc(e.customer ? e.customer.fullName : '?')}</b> · #${e.number} ${esc(e.title || '')} · ${money(e.total)}<div class="mut sm">${e.age} days · ${touch(e.age)}${e.hasBeenViewed ? ' · viewed' : ' · not opened yet'}</div></div>
+      return `<div class="todo${e.due ? ' late' : ''}"><div class="tt"><b>${esc(e.customer ? e.customer.fullName : '?')}</b> · #${e.number} ${esc(e.title || '')} · ${money(e.total)}<div class="mut sm">${e.age} days · ${e.due ? '<b>Due: ' + touch(e.age) + '</b>' : 'Next: ' + (e.age < 2 ? 'day 2 text' : e.age < 7 ? 'day 7 call' : e.age < 14 ? 'day 14 final call' : e.age < 21 ? 'day 21 decision' : 'decision') }${e.last ? ' · last contact ' + niceDate(e.last) : ' · no contact yet'}${e.hasBeenViewed ? ' · viewed' : ' · not opened yet'}</div></div>
         <div class="ta">${ph ? `<a class="btn sm ghost" href="tel:${tel(ph)}">Call</a>` : ''}<button class="btn sm" data-estcall="${e.customer ? e.customer.id : ''}" data-estid="${e.id}" data-name="${esc(e.customer ? e.customer.fullName : '')}">Follow-up call</button></div></div>`;
     }).join('');
   }
@@ -515,7 +525,7 @@
   // ---------- start ----------
   async function start() {
     try { FLOWS = await fetch('flows.json', { cache: 'no-cache' }).then(r => r.json()); ls.set('flows', FLOWS); }
-    catch (e) { FLOWS = ls.get('flows', null); if (!FLOWS) { $('#main').innerHTML = '<p class="err">Could not load flows.json. Check your connection and reload.</p>'; return; } }
+    catch (e) { FLOWS = ls.get('flows', null); if (FLOWS && navigator.onLine) setTimeout(() => toast('flows.json has a typo, so the last good version is in use. Check the last edit on GitHub.', true), 800); if (!FLOWS) { $('#main').innerHTML = '<p class="err">Could not load flows.json. Check your connection and reload.</p>'; return; } }
     const cb = await HW.handleCallback().catch(e => ({ ok: false, message: e.message }));
     if (cb) { toast(cb.message, !cb.ok); if (cb.ok) await loadUsers(); }
     else if (HW.status().connected && !HW.status().userId) await HW.loadMe();
@@ -524,6 +534,7 @@
     S.mode = cb && cb.ok ? 'settings' : (saved || (whoAmI() === 'lyndsie' ? 'admin' : 'calls'));
     if (!HW.status().connected && S.mode !== 'calls') S.mode = 'settings';
     go(S.mode);
+    if (HW.status().connected) HW.warm();
     flush();
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
   }

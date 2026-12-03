@@ -69,7 +69,16 @@
   function save(j) {
     put({ access: j.access_token, refresh: j.refresh_token || st().refresh, exp: Date.now() + ((j.expires_in || 3600) - 60) * 1000, rexp: j.refresh_token ? Date.now() + 14 * 86400 * 1000 : st().rexp });
   }
+  // one renewal at a time: Homeworks refresh tokens rotate, so two renewals racing would sign the device out
+  let renewing = null;
   async function token() {
+    const s = st();
+    if (s.access && s.exp > Date.now()) return s.access;
+    if (renewing) return renewing;
+    renewing = renew().finally(() => { renewing = null; });
+    return renewing;
+  }
+  async function renew() {
     const s = st();
     if (s.access && s.exp > Date.now()) return s.access;
     if (!s.refresh) throw new HWError('signin', 'Not connected to Homeworks. Connect in Settings.', 'token');
@@ -98,7 +107,7 @@
   const CF = 'id fullName firstName email phone cell address { street1 city zip } properties { id name address { street1 city } } source { name }';
   async function searchCustomers(q) {
     q = String(q || '').trim(); const d = digits(q), OR = [];
-    if (d.length >= 7) { const t = d.slice(-7), dash = t.slice(0, 3) + '-' + t.slice(3); [t, dash].forEach(v => { OR.push({ phone: { contains: v } }, { cell: { contains: v } }); }); OR.push({ cellFull: { contains: d.slice(-10) } }); }
+    if (d.length >= 7) { const t = d.slice(-7), dash = t.slice(0, 3) + '-' + t.slice(3); [t, dash, t.slice(0, 3) + '.' + t.slice(3), t.slice(0, 3) + ' ' + t.slice(3)].forEach(v => { OR.push({ phone: { contains: v } }, { cell: { contains: v } }); }); OR.push({ cellFull: { contains: d.slice(-10) } }); }
     else if (q.includes('@')) OR.push({ email: { equals: q } });
     else if (q.length >= 2) OR.push({ fullName: { contains: q } });
     if (!OR.length) return [];
@@ -128,7 +137,7 @@
     return (await gql(`query T($w: EventFilter) { events(take: 300, where: $w, orderBy: [{ startDate: asc }]) { id title description status startDate startTime category { name } customer { id fullName phone cell } users { id firstName } } }`, { w })).events || [];
   }
   async function pendingEstimates() {
-    return (await gql('query E { estimates(take: 300, where: { isDeleted: false, isArchived: false, status: { equals: PENDING } }, orderBy: [{ date: asc }]) { id number title total date hasBeenViewed customer { id fullName phone cell } } }')).estimates || [];
+    return (await gql('query E { estimates(take: 300, where: { isDeleted: false, isArchived: false, status: { equals: PENDING } }, orderBy: [{ date: asc }]) { id number title total date hasBeenViewed customer { id fullName phone cell callNotes(take: 20) { createdAt } } } }')).estimates || [];
   }
 
   // ---------- phone hub writes ----------
@@ -139,6 +148,7 @@
   async function closeEvent(id) { return (await gql('mutation X($id: SafeInt!) { closeEvent(eventId: $id) { id status } }', { id })).closeEvent; }
   async function reschedule(id, startDate) { return (await gql('mutation R($id: SafeInt!, $d: LocalDate!) { scheduleEvent(eventId: $id, startDate: $d) { id startDate } }', { id, d: startDate })).scheduleEvent; }
 
-  root.HW = { connect, handleCallback, loadMe, status, disconnect, gql, setRelay, RELAY, HWError,
+  const warm = () => token().catch(() => { });
+  root.HW = { warm, connect, handleCallback, loadMe, status, disconnect, gql, setRelay, RELAY, HWError,
     searchCustomers, history: custHistory, users, todos, pendingEstimates, createCustomer, createProperty, callNote, createEvent, closeEvent, reschedule, digits };
 })(window);
