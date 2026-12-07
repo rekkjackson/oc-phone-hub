@@ -40,6 +40,11 @@ Edit `flows.json` on github.com (pencil icon) → Commit. Live within a minute. 
 
 App-made to-dos start with `[Hub]` in Homeworks so you can tell them apart.
 
-## Coming next (Phase 2)
+## Automatic to-dos (Phase 2, live)
 
-The `oc-hub` Cloudflare Worker: Quo missed calls, voicemails and texts → Homeworks to-dos within a minute, estimate follow-up tracks (day 2 / 7 / 14 / 21), urgent alerts by email.
+A Claude scheduled task, **Phone Hub Follow-ups**, runs hourly through the day and adds `[Hub]` to-dos for the owner:
+
+- **Call back**: a missed call, voicemail or text on the office line that nobody has answered after 20 minutes. One to-do per number; no second one while the first is open.
+- **Follow up estimate**: pending, sent estimates at day 2 (text), 7 (call), 14 (final call and text) and 21 (keep or archive), unless a call note already covers that step.
+
+It only creates to-dos. It never texts, calls or emails a customer and never changes or closes anything. Urgent items still arrive by email from the hourly Lead Alert.

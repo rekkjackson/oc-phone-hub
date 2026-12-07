@@ -405,9 +405,9 @@
     const body = groups.map(([g, fn]) => {
       const rows = adminData.todos.filter(fn); if (!rows.length) return '';
       return `<h3>${g} <span class="mut">${rows.length}</span></h3>${rows.map(x => {
-        const ph = x.customer && (x.customer.cell || x.customer.phone);
+        const ph = (x.customer && (x.customer.cell || x.customer.phone)) || ((x.title + ' ' + (x.description || '')).match(/(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/) || [''])[0]; // callers not yet in Homeworks: the number is in the to-do itself
         return `<div class="todo${g.startsWith('Overdue') ? ' late' : ''}"><div class="tt"><b>${esc(x.title.replace(/^\[Hub\] /, ''))}</b><div class="mut sm">${niceDate(x.startDate)}${x.startTime ? ' ' + niceTime(x.startTime) : ''}${x.category ? ' · ' + esc(x.category.name) : ''}${c.everyone && x.users && x.users.length ? ' · ' + esc(x.users.map(u => u.firstName).join(', ')) : ''}${x.customer ? ' · ' + esc(x.customer.fullName) : ''}</div>${x.description ? `<details><summary class="sm">Details</summary><div class="sm pre">${esc(x.description)}</div></details>` : ''}</div>
-          <div class="ta">${ph ? `<a class="btn sm ghost" href="tel:${tel(ph)}">Call</a>` : ''}${x.customer ? `<button class="btn sm ghost" data-logfor="${x.customer.id}" data-name="${esc(x.customer.fullName)}">Log call</button>` : ''}<button class="btn sm ghost" data-snooze="${x.id}" data-n="1">+1 day</button><button class="btn sm" data-done="${x.id}">Done</button></div></div>`;
+          <div class="ta">${ph && tel(ph) ? `<a class="btn sm ghost" href="tel:${tel(ph)}">Call</a>` : ''}${x.customer ? `<button class="btn sm ghost" data-logfor="${x.customer.id}" data-name="${esc(x.customer.fullName)}">Log call</button>` : ''}<button class="btn sm ghost" data-snooze="${x.id}" data-n="1">+1 day</button><button class="btn sm" data-done="${x.id}">Done</button></div></div>`;
       }).join('')}`;
     }).join('');
     $('#main').innerHTML = tabs + (body || '<div class="empty"><h2>All clear</h2><p class="mut">No open to-dos in the next 7 days.</p></div>');
